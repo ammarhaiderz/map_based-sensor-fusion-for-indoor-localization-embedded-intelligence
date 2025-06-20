@@ -58,7 +58,7 @@ async def main():
     async with BleakClient(address) as client:
         print("Connected. Listening for data...")
         await client.start_notify(CHAR_UUID, handle_notification)
-        await asyncio.sleep(30)
+        await asyncio.sleep(60)
         await client.stop_notify(CHAR_UUID)
         print(f"Saved to {filename}")
         csv_file.close()

@@ -7,7 +7,7 @@ BLECharacteristic imuChar("12345678-1234-5678-1234-56789abcdef1",
                           BLERead | BLENotify,
                           sizeof(float) * 11);  // 11 floats: seq, time, 9 sensor values
 
-const unsigned long samplingInterval = 1;  // 20 ms = 50 Hz
+const unsigned long samplingInterval = 1; 
 unsigned long lastSampleTime = 0;
 unsigned long sequenceNumber = 0;
 

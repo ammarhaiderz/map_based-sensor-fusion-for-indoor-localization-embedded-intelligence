@@ -1,0 +1,4 @@
+# IMU Data Log - 2025-06-21T07:20:35.624302
+# System: Windows 10
+# Annotation Keys: {'t': 'turn_start', 's': 'step_detected', 'm': 'magnetic_disturbance', 'c': 'calibration_point', 'p': 'position_change'}
+timestamp_pc,seq,arduino_timestamp,accX,accY,accZ,gyroX,gyroY,gyroZ,magX,magY,magZ,annotation

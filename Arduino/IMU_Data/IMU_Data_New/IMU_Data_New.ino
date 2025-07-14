@@ -24,6 +24,7 @@ float mx = 0, my = 0, mz = 0;
 unsigned long sampleCount = 0;
 unsigned long rateTimer = 0;
 
+
 void setup() {
   Serial.begin(115200);
   while (!Serial);

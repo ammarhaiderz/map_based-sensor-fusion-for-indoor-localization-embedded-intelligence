@@ -39,7 +39,7 @@ void setup() {
     while (1);
   }
 
-  BLE.setLocalName("ZolaIMU");
+  BLE.setLocalName("AmmarIMU");
   BLE.setAdvertisedService(imuService);
   imuService.addCharacteristic(imuChar);
   BLE.addService(imuService);

@@ -1,0 +1,17 @@
+import asyncio
+from bleak import BleakScanner
+
+async def scan_ble_devices():
+    while True:
+        print("\n🔍 Scanning for BLE devices...")
+        devices = await BleakScanner.discover(timeout=2.0)
+        if not devices:
+            print("No devices found.")
+        for d in devices:
+            print(f"{d.name or 'Unknown'} - {d.address} - RSSI: {d.rssi} dBm")
+        await asyncio.sleep(5)
+
+try:
+    asyncio.run(scan_ble_devices())
+except KeyboardInterrupt:
+    print("\nStopped by user.")

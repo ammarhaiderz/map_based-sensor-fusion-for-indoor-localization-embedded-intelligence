@@ -1,0 +1,143 @@
+import asyncio
+from bleak import BleakScanner, BleakClient
+from datetime import datetime
+import csv
+import struct
+import os
+
+
+# ---- CONFIG ----
+IMU_CHAR_UUID = "12345678-1234-5678-1234-56789abcdef1"
+RSSI_BEACONS = {
+    "Beacon1-Arduino": "06:33:10:C0:6B:F6",
+    "Beacon2-Arduino": "38:9A:3C:F3:38:F7",
+    "Speaker": "CB:4E:FD:FB:3C:6F",
+    "Beacon2-ESp": "78:EE:4C:01:68:4E"
+}
+
+RSSI_SCAN_INTERVAL = 1.0  # seconds
+LOG_DURATION = 300 # seconds (5 minutes)
+
+# Shared dictionary to store latest RSSI per beacon
+latest_rssi = {name: None for name in RSSI_BEACONS}
+
+# ---- LOGGING ----
+folder = "with_rssi"
+os.makedirs(folder, exist_ok=True)  # creates the folder if it doesn't exist
+filename = f"{folder}/log_combined_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+log_file = open(filename, 'w', newline='')
+log_writer = csv.writer(log_file)
+
+# Construct header: IMU + per-beacon RSSI columns
+header = [
+    "timestamp_pc", "seq", "arduino_timestamp",
+    "accX", "accY", "accZ",
+    "gyroX", "gyroY", "gyroZ",
+    "magX", "magY", "magZ"
+]
+# Add just RSSI columns, one per beacon
+for name in RSSI_BEACONS:
+    header.append(f"{name}_rssi")
+
+log_writer.writerow(header)
+
+# ---- RSSI SCANNER ----
+async def rssi_scanner():
+    while True:
+        devices = await BleakScanner.discover(timeout=0.5)
+        for d in devices:
+            for name, mac in RSSI_BEACONS.items():
+                if d.address.upper() == mac.upper():
+                    latest_rssi[name] = d.rssi
+        await asyncio.sleep(RSSI_SCAN_INTERVAL)
+
+# ---- BEACON PRESENCE CHECK ----
+async def wait_for_all_beacons(timeout=15):
+    print("Checking for required beacons...")
+    found = set()
+    start = datetime.now()
+    while (datetime.now() - start).total_seconds() < timeout:
+        devices = await BleakScanner.discover(timeout=1)
+        for d in devices:
+            for name, mac in RSSI_BEACONS.items():
+                if d.address.upper() == mac.upper():
+                    found.add(name)
+        if found == set(RSSI_BEACONS.keys()):
+            print("All beacons found.")
+            return True
+        print(f"Currently detected: {list(found)}")
+    print("Timeout waiting for all beacons.")
+    return False
+
+# ---- IMU NOTIFICATION HANDLER ----
+def handle_notification(sender, data):
+    try:
+        if len(data) != 44:
+            print(f"Unexpected data size: {len(data)} bytes")
+            return
+
+        values = struct.unpack('<11f', data)
+        seq = int(values[0])
+        arduino_ts = int(values[1])
+        sensor_values = [round(v, 5) for v in values[2:]]
+
+        timestamp = datetime.now().isoformat()
+        row = [timestamp, seq, arduino_ts] + sensor_values
+
+        # Append the latest RSSI values in the same order as the header
+        for name in RSSI_BEACONS:
+            row.append(latest_rssi.get(name) if latest_rssi.get(name) is not None else "")
+
+        log_writer.writerow(row)
+
+        rssi_str = ", ".join(f"{k}:{v if v is not None else 'None'}" for k, v in latest_rssi.items())
+        print(f"#{seq} [{arduino_ts} ms] acc: {sensor_values[:3]} | {rssi_str}")
+
+    except Exception as e:
+        print(f"Error decoding IMU: {e}")
+
+# ---- MAIN ----
+async def main():
+    # Confirm beacon visibility first
+    beacons_ready = await wait_for_all_beacons()
+    if not beacons_ready:
+        print("Exiting: not all beacons detected.")
+        log_file.close()
+        return
+
+    print("Scanning for Arduino...")
+    devices = await BleakScanner.discover(timeout=5)
+
+    if not devices:
+        print("No BLE devices found.")
+        return
+
+    for i, d in enumerate(devices):
+        print(f"[{i}] {d.name or 'Unknown'} - {d.address}")
+
+    try:
+        idx = int(input("Select Arduino index: "))
+        address = devices[idx].address
+    except:
+        print("Invalid selection.")
+        return
+
+    async with BleakClient(address) as client:
+        print("Connected to Arduino. Starting data collection...")
+
+        await client.start_notify(IMU_CHAR_UUID, handle_notification)
+        rssi_task = asyncio.create_task(rssi_scanner())
+
+        await asyncio.sleep(LOG_DURATION)
+
+        await client.stop_notify(IMU_CHAR_UUID)
+        rssi_task.cancel()
+
+        print(f"Data saved to {filename}")
+        log_file.close()
+
+try:
+    asyncio.run(main())
+except KeyboardInterrupt:
+    print("Interrupted by user.")
+    log_file.close()

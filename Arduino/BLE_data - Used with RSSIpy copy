@@ -22,7 +22,7 @@ LOG_DURATION = 300 # seconds (5 minutes)
 latest_rssi = {name: None for name in RSSI_BEACONS}
 
 # ---- LOGGING ----
-folder = "with_rssi"
+folder = "New_Rssi"
 os.makedirs(folder, exist_ok=True)  # creates the folder if it doesn't exist
 filename = f"{folder}/log_combined_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
 log_file = open(filename, 'w', newline='')

@@ -8,4 +8,5 @@ pip install -r requirements.txt
 
 ## Main Notebook to Use
 
-./Python-Notebook/Submission-Report.ipynb
+- ./Python-Notebook/Submission-Report.ipynb
+- Open the whole codebase folder inside the IDE for Media to load properly
